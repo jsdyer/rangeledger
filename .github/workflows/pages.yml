@@ -37,7 +37,7 @@ jobs:
           restore-keys: rangeledger-
       - name: Take today's snapshot
         if: github.event_name != 'pull_request'
-        run: node scripts/capture.mjs
+        run: node scripts/capture.mjs --recover-published
       - name: Build the static application
         run: |
           python3 scripts/build.py

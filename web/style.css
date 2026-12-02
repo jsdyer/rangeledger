@@ -68,3 +68,4 @@ td.ok { color: var(--blocked); } td.warn, .warn { color: var(--error); }
 .export-grid label { display: flex; flex-direction: column; gap: .3rem; font-weight: 650; }
 .export-grid label.check { flex-direction: row; align-items: center; font-weight: 400; }
 #x-preview { max-width: none; margin-top: .6rem; }
+#interval-results thead th{white-space:normal}#interval-results td[colspan]{white-space:normal}.guide .lead{font-size:1.15rem;max-width:65ch}.guide h1{max-width:21ch}.guide li{margin-block:.4rem}.guide .table-wrap{margin-block:1rem}.guide .table-wrap td:first-child{white-space:normal}

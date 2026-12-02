@@ -7,6 +7,7 @@ import re
 import shutil
 import tempfile
 from urllib.parse import urlsplit
+from provider_pages import publish_guides
 
 ROOT = Path(__file__).resolve().parents[1]
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -74,6 +75,8 @@ def build(root=ROOT):
         if re.search(r"\{\{[A-Z_]+\}\}", page):
             raise ValueError("Unresolved template placeholder in web/index.html")
         index.write_text(page, encoding="utf-8")
+        if on_coolcode and slug == "rangeledger":
+            publish_guides(stage, tool, reporting["{{VISIT_COUNTER}}"])
         (stage / ".nojekyll").touch()
         if output.exists():
             shutil.rmtree(output)

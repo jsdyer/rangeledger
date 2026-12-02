@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="{{DESCRIPTION}}">
-  <title>Cloud Provider IP Range Changes · CoolCode</title>
+  <title>Cloud IP Range Changes and Snapshot Comparison · Range Ledger</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
   {{VISIT_COUNTER}}
@@ -29,6 +29,12 @@
       <h2 id="providers-title">Providers</h2>
       <div class="table-wrap"><table id="providers"></table></div>
       <p class="small">"Published" is the provider's own timestamp, where its file includes one. "Canadian" counts prefixes in regions the provider labels as Canadian. A stale provider couldn't be refreshed in this snapshot, so it shows its last good list.</p>
+    </section>
+
+    <section id="compare-snapshots" aria-labelledby="compare-title">
+      <h2 id="compare-title">Compare saved snapshots</h2><p>See which providers added, removed or relabelled a prefix between two successful captures. Changes within the interval can cancel out.</p>
+      <form id="interval-form" class="filters"><label for="interval-start">From snapshot</label><select id="interval-start"></select><button id="interval-go">Compare with selected snapshot</button></form>
+      <p id="interval-status" role="status" aria-live="polite"></p><div class="table-wrap"><table id="interval-results"></table></div>
     </section>
 
     <section aria-labelledby="lookup-title">
@@ -62,7 +68,8 @@
       <p class="small">Lists change. Rebuild yours from the newest snapshot before relying on it, and keep provider ranges narrow: allowing all of a cloud provider allows every customer on it.</p>
     </section>
 
-    <aside aria-label="Privacy and sources"><strong>What leaves your browser.</strong> Nothing: a daily build downloaded the providers' official range files ahead of time, and lookups and exports run in this page. Sources: Cloudflare (ips-v4, ips-v6), AWS (ip-ranges.json), Google Cloud (cloud.json), Fastly (public-ip-list), Oracle Cloud (public_ip_ranges.json) and GitHub (api.github.com/meta).</aside>
+    <section aria-labelledby="guide-title"><h2 id="guide-title">Read the source lists</h2><ul><li><a href="./providers/stripe/">Stripe API destinations and webhook senders</a></li><li><a href="./providers/atlassian/">Atlassian cloud perimeter and traffic direction</a></li></ul></section>
+    <aside aria-label="Privacy and sources"><strong>What leaves your browser.</strong> Nothing: a daily build downloaded the providers' official range files ahead of time, and lookups and exports run in this page. Sources: Cloudflare (ips-v4, ips-v6), AWS (ip-ranges.json), Google Cloud (cloud.json), Fastly (public-ip-list), Oracle Cloud (public_ip_ranges.json), GitHub (api.github.com/meta), Stripe and Atlassian.</aside>
   </main>
   <footer>Part of <a href="https://coolcode.ca/">the CoolCode collection</a>. {{ISSUE_LINK}}</footer>
 </body>

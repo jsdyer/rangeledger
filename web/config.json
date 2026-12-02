@@ -5,7 +5,9 @@
     { "id": "google-cloud", "name": "Google Cloud", "format": "google", "urls": ["https://www.gstatic.com/ipranges/cloud.json"], "scope_label": "Region", "canadian_scopes": ["northamerica-northeast1", "northamerica-northeast2"] },
     { "id": "fastly", "name": "Fastly", "format": "fastly", "urls": ["https://api.fastly.com/public-ip-list"], "scope_label": "List" },
     { "id": "oracle", "name": "Oracle Cloud", "format": "oracle", "urls": ["https://docs.oracle.com/iaas/tools/public_ip_ranges.json"], "scope_label": "Region", "canadian_scopes": ["ca-toronto-1", "ca-montreal-1"] },
-    { "id": "github", "name": "GitHub", "format": "github", "urls": ["https://api.github.com/meta"], "scope_label": "Service", "github_keys": ["hooks", "web", "api", "git", "pages", "packages", "importer"] }
+    { "id": "github", "name": "GitHub", "format": "github", "urls": ["https://api.github.com/meta"], "scope_label": "Service", "github_keys": ["hooks", "web", "api", "git", "pages", "packages", "importer"] },
+    { "id": "stripe", "name": "Stripe", "format": "stripe", "urls": ["https://stripe.com/files/ips/ips_api.json", "https://stripe.com/files/ips/ips_webhooks.json", "https://stripe.com/files/ips/ips_armada_gator.json"], "scope_label": "Published purpose", "lists": [{"key":"API","label":"API destinations"},{"key":"WEBHOOKS","label":"Webhook senders"},{"key":"ARMADA_GATOR","label":"File and Terminal destinations"}] },
+    { "id": "atlassian", "name": "Atlassian", "format": "atlassian", "urls": ["https://ip-ranges.atlassian.com/"], "scope_label": "Perimeter and direction" }
   ],
   "keep_snapshots": 14,
   "history_days": 365,

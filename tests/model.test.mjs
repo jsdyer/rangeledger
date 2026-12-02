@@ -95,3 +95,23 @@ test('config: providers are complete, and an added provider needs only config', 
   const extra = { id: 'mycdn', name: 'My CDN', format: 'text', urls: ['https://example.com/ips'] };
   assert.equal(M.normalize(extra, ['198.51.100.0/24\n2001:db8::/32']).entries.length, 2);
 });
+
+test('Stripe host lists and Atlassian perimeter-direction groups keep their source meaning',()=>{
+  const stripe = M.normalize(P('stripe'),[0,1,2].map(i=>fx('day2',`stripe-${i}.txt`)));
+  assert.equal(stripe.published,null);
+  assert.deepEqual(M.filterEntries(stripe.entries,{scope:'Webhook senders'}),[['192.0.2.9/32','Webhook senders',[]]]);
+  const mixed = M.normalize(P('stripe'),[fx('day2','stripe-0.txt'),fx('day2','stripe-1.txt'),JSON.stringify({ARMADA_GATOR:['198.51.100.0/24']})]);
+  assert.ok(mixed.entries.some(row=>row[0]==='198.51.100.0/24'));
+  assert.equal(M.parseCidr('192.0.2.0/24/7'),null);
+  assert.throws(()=>M.normalize(P('stripe'),['{}','{}','{}']),/empty Stripe/);
+  const atlassian = M.normalize(P('atlassian'),[fx('day2','atlassian-0.txt')]);
+  assert.equal(atlassian.published,'2026-11-02T06:08:25.025504Z');
+  assert.deepEqual(M.filterEntries(atlassian.entries,{scope:'commercial / ingress'}).map(e=>e[0]),['2001:db8:ff::/48']);
+});
+test('endpoint comparison counts prefix changes once, including service-only changes, and distinguishes failure',()=>{
+  const before={status:'ok',entries:[['192.0.2.0/24','east',['x']], ['203.0.113.0/24','west',[]],['2001:db8::/32','a, b',['one','two']]]};
+  const after={status:'ok',entries:[['192.0.2.0/24','east',['y']], ['198.51.100.0/24','west',[]],['2001:db8::/32','b, a',['two','one']]]};
+  assert.deepEqual(M.compareProvider(before,after),{comparable:true,added:1,removed:1,relabelled:1});
+  assert.equal(M.compareProvider(undefined,after).comparable,false);
+  assert.equal(M.compareProvider(before,{...after,status:'stale: timeout'}).comparable,false);
+});

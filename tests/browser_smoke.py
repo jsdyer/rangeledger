@@ -3,6 +3,8 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import shutil
+import json
+import os
 import subprocess
 import tempfile
 import threading
@@ -30,7 +32,7 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as p:
-                browser = p.chromium.launch()
+                browser = p.chromium.launch(executable_path=os.environ.get("COOLCODE_TEST_CHROMIUM"))
                 context = browser.new_context(viewport={"width": 1280, "height": 1000}, accept_downloads=True)
                 page = context.new_page()
                 page.route("**/*", lambda r: r.continue_() if "127.0.0.1" in r.request.url else r.abort())
@@ -39,8 +41,8 @@ def main():
                 page.goto(f"http://127.0.0.1:{server.server_port}/rangeledger/")
                 page.wait_for_selector("#providers tbody tr")
                 assert page.locator("#snapshot option").count() == 2
-                assert page.locator("#providers tbody tr").count() == 6
-                assert "34 prefixes" in page.locator("#snapshot-note").inner_text()
+                assert page.locator("#providers tbody tr").count() == len(json.loads((site / "config.json").read_text())["providers"])
+                assert "39 prefixes" in page.locator("#snapshot-note").inner_text()
 
                 page.fill("#ip", "16.52.1.1")
                 page.click("#lookup button")
@@ -67,9 +69,18 @@ def main():
                 page.select_option("#x-provider", "fastly")
                 assert page.locator("#x-canada").is_disabled()
 
+                page.click("#interval-go")
+                page.wait_for_selector("#interval-results tbody tr")
+                assert "2026-11-22 to 2026-11-23" in page.locator("#interval-status").inner_text()
+                assert page.locator("#interval-results tbody tr").count() == page.locator("#providers tbody tr").count()
+                page.goto(f"http://127.0.0.1:{server.server_port}/rangeledger/providers/stripe/")
+                page.get_by_role("link",name="Open the Webhook senders list").click()
+                page.wait_for_function("document.querySelector('#x-scope').value === 'Webhook senders'")
+                assert page.locator("#x-preview").input_value().strip() == '192.0.2.9/32'
+
                 # The older snapshot still loads and shows its own counts.
                 page.select_option("#snapshot", "2026-11-22")
-                page.wait_for_function("document.querySelector('#snapshot-note').textContent.includes('33 prefixes')")
+                page.wait_for_function("document.querySelector('#snapshot-note').textContent.includes('38 prefixes')")
 
                 page.screenshot(path=str(screenshots / "desktop.png"), full_page=True)
                 page.set_viewport_size({"width": 390, "height": 844})

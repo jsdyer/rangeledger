@@ -40,7 +40,9 @@ const formatIp = (family, value) => (family === 4 ? [24n, 16n, 8n, 0n].map((s) =
 
 /** Parse a CIDR (or bare address as /32 or /128). Returns canonical text with host bits cleared, or null. */
 export function parseCidr(text) {
-  const [addr, lenText] = String(text || '').trim().split('/');
+  const parts = String(text || '').trim().split('/');
+  if (parts.length > 2) return null;
+  const [addr, lenText] = parts;
   const ip = parseIp(addr);
   if (!ip) return null;
   const len = lenText === undefined ? ip.bits : Number(lenText);
@@ -75,6 +77,28 @@ const FORMATS = {
   oracle: ([body]) => {
     const j = JSON.parse(body);
     return { published: j.last_updated_timestamp || null, rows: (j.regions || []).flatMap((r) => (r.cidrs || []).map((c) => [c.cidr, r.region, c.tags || []])) };
+  },
+  stripe: (bodies, provider) => {
+    if (bodies.length !== provider.lists.length) throw new Error('incomplete Stripe source files');
+    const rows = bodies.flatMap((body,i) => {
+      const {key,label} = provider.lists[i];
+      const addresses = JSON.parse(body)[key];
+      if (!Array.isArray(addresses) || !addresses.length) throw new Error(`empty Stripe ${key} list`);
+      return addresses.map(address => {
+        const prefix = typeof address === 'string' && parseCidr(address);
+        if (!prefix) throw new Error(`invalid address or network in Stripe ${key} list`);
+        return [prefix.text,label,[]];
+      });
+    });
+    return {published:null,rows};
+  },
+  atlassian: ([body]) => {
+    const data = JSON.parse(body);
+    const rows = data.items.flatMap(item => {
+      if (!item.perimeter || !Array.isArray(item.direction) || !item.direction.length || !parseCidr(item.cidr) || !item.cidr.includes('/')) throw new Error('incomplete Atlassian range');
+      return item.direction.map(direction => [item.cidr,`${item.perimeter} / ${direction}`,[]]);
+    });
+    return {published:data.creationDate,rows};
   },
   github: ([body], provider) => {
     const j = JSON.parse(body);
@@ -179,4 +203,22 @@ export function updateChanges(changes, dateId, provider, d, days) {
   const rest = (changes || []).filter((c) => !(c.date === dateId && c.provider === provider) && c.date >= cutoff);
   if (d.added.length || d.removed.length) rest.push({ date: dateId, provider, added: d.added, removed: d.removed });
   return rest.sort((a, b) => b.date.localeCompare(a.date) || a.provider.localeCompare(b.provider));
+}
+
+/** Compare two complete observations. A stale copy cannot establish that a list stayed the same. */
+export function compareProvider(before, after) {
+  if (!before || !after) return {comparable:false,reason:'No provider record on one or both dates'};
+  if (before.status !== 'ok' || after.status !== 'ok') return {comparable:false,reason:'A source was stale or unavailable'};
+  const labels = e => JSON.stringify([e[1].split(', ').sort(),[...e[2]].sort()]);
+  const old = new Map(before.entries.map(e=>[e[0],labels(e)]));
+  const current = new Set();
+  let added=0, relabelled=0;
+  for (const e of after.entries) {
+    current.add(e[0]);
+    if (!old.has(e[0])) added++;
+    else if (labels(e)!==old.get(e[0])) relabelled++;
+  }
+  let removed=0;
+  for (const prefix of old.keys()) if (!current.has(prefix)) removed++;
+  return {comparable:true,added,removed,relabelled};
 }

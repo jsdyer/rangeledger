@@ -10,17 +10,19 @@ A daily record of the IP address ranges that major cloud and CDN providers publi
 | Fastly | `api.fastly.com/public-ip-list` | IPv4 / IPv6 list |
 | Oracle Cloud | `docs.oracle.com/iaas/tools/public_ip_ranges.json` | Region and tags |
 | GitHub | `api.github.com/meta` (hooks, web, api, git, pages, packages, importer) | Service |
+| Stripe | [Official API, webhook sender, and Files/Armada/Gator IP files](https://docs.stripe.com/ips) | Published purpose. Individual IPv4 hosts become /32 entries. Published networks retain their prefix length. |
+| Atlassian | [Public cloud range file](https://ip-ranges.atlassian.com/) | Published perimeter and traffic direction together. |
 
 Canadian regions are highlighted: AWS `ca-central-1` and `ca-west-1`, Google Cloud `northamerica-northeast1` and `-2`, and Oracle `ca-toronto-1` and `ca-montreal-1`.
 
 ## Reading the results
 
 <!-- coolcode:guide -->
-Paste an address into "Check an address" to see which provider publishes it, in which region or service, and whether that region is Canadian. "What changed" lists, by day, every prefix a provider added or removed. A move between regions shows as one removal and one addition. "Build an allowlist" turns a provider's current list, filtered by family, region, service or Canadian regions, into plain text, nginx `allow` rules or CSV. Rebuild from the newest snapshot before you rely on one. A provider marked "stale" couldn't be refreshed that day and shows its last good list.
+Compare two retained snapshots to see net prefix additions, removals and changes in the label on an existing prefix. Each comparison reports providers with two fresh captures. Stripe separates webhook senders from API and file-service destinations. Atlassian keeps the traffic direction with its published perimeter. An address lookup runs in the browser and a filtered list downloads as text, nginx rules or CSV.
 <!-- /coolcode:guide -->
 
 - Prefixes are shown in canonical form (lowercase IPv6, host bits cleared). Duplicate listings, such as an AWS prefix published for both `AMAZON` and `EC2`, merge into one row with both services.
-- "Published" is the provider's own timestamp where its file has one (AWS, Google Cloud and Oracle). Otherwise only the retrieval time is known.
+- "Published" is the provider's own timestamp where its file has one (AWS, Google Cloud, Oracle and Atlassian). Otherwise only the retrieval time is known.
 - Changes start from the first snapshot. Each day is compared with the newest snapshot from an earlier day, so re-running the same day doesn't double-count.
 
 ## Expand or customize
@@ -29,7 +31,7 @@ Settings live in **`web/config.json`**:
 
 | Key | Meaning |
 |---|---|
-| `providers` | Each provider: `id`, `name`, `format` (`text`, `aws`, `google`, `fastly`, `oracle`, `github`), `urls`, `scope_label`, optional `canadian_scopes`, and for GitHub `github_keys` (which lists from `/meta` to track). |
+| `providers` | Each provider: `id`, `name`, `format` (`text`, `aws`, `google`, `fastly`, `oracle`, `github`, `stripe`, `atlassian`), `urls`, `scope_label`, optional `canadian_scopes`, and for GitHub `github_keys` (which lists from `/meta` to track). Stripe uses a `lists` entry per URL, giving the source JSON key and displayed purpose. |
 | `keep_snapshots` | Full daily snapshots kept and selectable (default 14). |
 | `history_days` | How long the change log is kept (default 365). |
 | `max_drop_ratio` | If a provider's list suddenly shrinks by more than this share (default 0.5), the update is refused and the previous list is kept as stale. |
@@ -37,7 +39,7 @@ Settings live in **`web/config.json`**:
 
 Any provider that publishes a plain list of prefixes, one per line, can be added with the `text` format. For example: `{ "id": "mycdn", "name": "My CDN", "format": "text", "urls": ["https://example.com/ips.txt"], "scope_label": "List" }`. To track GitHub Actions runners, add `"actions"` to `github_keys`; it's several thousand prefixes. Adding a Canadian region, such as a new AWS one, means appending it to `canadian_scopes`.
 
-**Refresh and publish:** the workflow runs daily at 14:41 UTC and on every push to `main`: tests, today's snapshot, build, deploy. To refresh without pushing, use **Actions → Browser tool · Check and publish → Run workflow**. Snapshots and the change log persist in the Actions cache. Configuration changes apply from the next snapshot, and earlier snapshots keep the providers they were taken with.
+**Refresh and publish:** the workflow runs daily at 14:41 UTC and on every push to `main`: tests, today's snapshot, build, deploy. To refresh without pushing, use **Actions → Browser tool · Check and publish → Run workflow**. Snapshots and the change log persist in the Actions cache. The production capture uses `--recover-published` to recover the last public edition if the cache is lost or incomplete. If the backup cannot be recovered, the job stops before deployment. A same-day retry keeps the day's most recent successful list for each provider. `data/providers.json` exposes per-provider status and last successful retrieval independently of the overall build clock. Configuration changes apply from the next snapshot, and earlier snapshots keep the providers they were taken with.
 
 ## Develop and test
 
@@ -59,3 +61,5 @@ Public GitHub repositories can have scheduled workflows disabled after 60 days o
 
 This is an interim mitigation, not a scheduling guarantee: GitHub does not document active-workflow renewal as a permanent exemption, and scheduled runs can be delayed or dropped. A scheduler on our own Linux server is the planned independent trigger. The guard does not collect data, create dummy commits, or change source/check timestamps; successful collection and published data freshness still need monitoring.
 <!-- /schedule-reliability -->
+
+The daily change log compares a prefix and its scope. The two-date comparison compares canonical prefixes first, then checks both stored scope and service labels on retained prefixes. Label changes include changes to a service list even when the network stays the same. A prefix removed and restored between endpoints produces no net change. Select an earlier snapshot in the top control to view that day’s publication status and restrict the change log through that date. Each [Stripe guide](https://coolcode.ca/rangeledger/providers/stripe/) and [Atlassian guide](https://coolcode.ca/rangeledger/providers/atlassian/) is rebuilt from the latest saved source, including its actual collection date and counts.

@@ -15,6 +15,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('en-CA', { year: 'nume
 const dayOnly = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 let config, index, snapshot, changes = [];
+let showRequest = 0, intervalRequest = 0;
 const meta = (id) => config.providers.find((p) => p.id === id) || { id, name: id };
 
 async function getJson(path) {
@@ -30,10 +31,11 @@ function renderProviders() {
       const p = snapshot.providers[pm.id];
       if (!p) return h('tr', {}, h('td', {}, pm.name), h('td', { colspan: '6', class: 'muted' }, 'Not in this snapshot'));
       const ca = pm.canadian_scopes ? p.entries.filter((e) => M.isCanadian(pm, e[1])).length : null;
-      const last = changes.find((c) => c.provider === pm.id);
+      const last = changes.find((c) => c.provider === pm.id && c.date <= snapshot.id);
+      const available = !p.status.startsWith('unavailable');
       return h('tr', {},
-        h('td', {}, pm.name), h('td', {}, fmt.format(p.v4 || 0)), h('td', {}, fmt.format(p.v6 || 0)),
-        h('td', {}, ca === null ? '—' : fmt.format(ca)), h('td', {}, p.published ? when(p.published) : '—'),
+        h('td', {}, pm.name), h('td', {}, available ? fmt.format(p.v4 || 0) : '—'), h('td', {}, available ? fmt.format(p.v6 || 0) : '—'),
+        h('td', {}, ca === null || !available ? '—' : fmt.format(ca)), h('td', {}, p.published ? when(p.published) : '—'),
         h('td', { class: p.status === 'ok' ? 'ok' : 'warn', title: p.status }, p.status === 'ok' ? 'Fresh' : p.status.startsWith('stale') ? `Stale (since ${when(p.retrieved)})` : 'Unavailable'),
         h('td', {}, last ? `${last.date}: +${last.added.length} −${last.removed.length}` : 'None recorded'));
     })));
@@ -44,7 +46,7 @@ function renderLookup(text) {
   if (!text.trim()) return out.replaceChildren();
   const r = M.lookup(snapshot, text, config.providers);
   if (!r) return out.replaceChildren(h('p', { class: 'warn' }, 'That isn’t a valid IPv4 or IPv6 address.'));
-  if (!r.matches.length) return out.replaceChildren(h('p', {}, `${text.trim()} isn’t in any tracked provider’s published ranges in the ${snapshot.id} snapshot.`));
+  if (!r.matches.length) return out.replaceChildren(h('p', {}, `${text.trim()} isn’t in the available provider lists in the ${snapshot.id} snapshot.`));
   out.replaceChildren(h('ul', { class: 'matches' }, ...r.matches.map((m) => h('li', {},
     h('strong', {}, m.name), ` · ${m.prefix}`,
     m.scope ? h('span', { class: 'muted' }, ` · ${meta(m.provider).scope_label || 'Scope'}: ${m.scope}`) : null,
@@ -54,7 +56,7 @@ function renderLookup(text) {
 
 function renderChanges() {
   const filter = $('#change-provider').value;
-  const list = changes.filter((c) => !filter || c.provider === filter);
+  const list = changes.filter((c) => c.date <= snapshot.id && (!filter || c.provider === filter));
   const days = [...new Set(list.map((c) => c.date))];
   $('#changes').replaceChildren(...(days.length ? days.slice(0, 60).map((d) => h('div', { class: 'day' }, h('h3', {}, dayOnly(d)),
     ...list.filter((c) => c.date === d).map((c) => h('details', {},
@@ -84,21 +86,73 @@ function fillExportOptions() {
 }
 function renderExport() {
   const { pm, entries } = exportEntries();
+  const source = snapshot.providers[pm.id];
+  const available = source && !source.status.startsWith('unavailable');
+  $('#x-download').disabled = $('#x-copy').disabled = !available || !entries.length;
+  if (!available) {
+    $('#x-count').textContent = `${pm.name} has no captured list for ${snapshot.id}.`;
+    $('#x-preview').value = '';
+    return;
+  }
   const text = M.exportList(entries, $('#x-format').value, `${pm.name} ranges from the ${snapshot.id} Range Ledger snapshot (coolcode.ca/rangeledger)`);
-  $('#x-count').textContent = `${fmt.format(entries.length)} prefixes from ${pm.name}, snapshot ${snapshot.id}.`;
+  $('#x-count').textContent = `${fmt.format(entries.length)} prefixes from ${pm.name}, snapshot ${snapshot.id}.` + (source.status === 'ok' ? '' : ` Last successful retrieval ${when(source.retrieved)}.`);
   $('#x-preview').value = text.length > 200000 ? `${text.slice(0, 200000)}\n… (download for the full list)` : text;
 }
 
+function resetInterval() {
+  intervalRequest++;
+  const from = $('#interval-start');
+  const older = index.snapshots.filter(s=>s.id<snapshot.id);
+  from.replaceChildren(...older.map(s=>h('option',{value:s.id},s.id)));
+  from.disabled = $('#interval-go').disabled = !older.length;
+  $('#interval-results').replaceChildren();
+  $('#interval-status').textContent = older.length ? `End snapshot: ${snapshot.id}.` : 'There is no earlier retained snapshot for this date.';
+}
+
+async function compareInterval() {
+  const id = $('#interval-start').value;
+  if (!id || !snapshot || id >= snapshot.id) return;
+  const request = ++intervalRequest;
+  $('#interval-results').replaceChildren();
+  $('#interval-status').textContent = `Reading ${id}…`;
+  let earlier;
+  try { earlier = await getJson(`./data/snapshots/${encodeURIComponent(id)}.json`); }
+  catch { if (request === intervalRequest) $('#interval-status').textContent = `Could not load ${id}. Retry the comparison.`; return; }
+  if (request !== intervalRequest) return;
+  const rows = config.providers.map(p => {
+    const d = M.compareProvider(earlier.providers[p.id],snapshot.providers[p.id]);
+    return h('tr',{},h('th',{scope:'row'},p.name),...(d.comparable
+      ? [d.added,d.removed,d.relabelled].map(n=>h('td',{},fmt.format(n))) : [h('td',{colspan:3},d.reason)]));
+  });
+  const headers = ['Provider','Prefixes added','Prefixes removed','Same prefix, labels changed'];
+  $('#interval-results').replaceChildren(h('thead',{},h('tr',{},...headers.map(t=>h('th',{scope:'col'},t)))),h('tbody',{},...rows));
+  $('#interval-status').textContent = `${id} to ${snapshot.id}. Each prefix counts once per provider. Labels are the stored scopes and services.`;
+}
+
 async function show(id) {
+  const request = ++showRequest;
+  intervalRequest++;
   $('#snapshot-note').textContent = 'Loading…';
-  try { snapshot = await getJson(`./data/snapshots/${encodeURIComponent(id)}.json`); } catch { $('#snapshot-note').textContent = `Couldn't load snapshot ${id}.`; return; }
+  let next;
+  try { next = await getJson(`./data/snapshots/${encodeURIComponent(id)}.json`); }
+  catch {
+    if (request === showRequest) {
+      $('#snapshot-note').textContent = `Could not load ${id}.` + (snapshot ? ` Showing ${snapshot.id}.` : '');
+      if (snapshot) $('#snapshot').value = snapshot.id;
+    }
+    return;
+  }
+  if (request !== showRequest) return;
+  snapshot = next;
   const n = Object.values(snapshot.providers).reduce((a, p) => a + (p.v4 || 0) + (p.v6 || 0), 0);
   $('#snapshot-note').textContent = `Retrieved ${when(snapshot.retrieved)} · ${fmt.format(n)} prefixes from ${Object.keys(snapshot.providers).length} providers`;
-  renderProviders(); fillExportOptions();
+  renderProviders(); fillExportOptions(); renderChanges(); resetInterval();
   renderLookup($('#ip').value);
   try { const u = new URL(location.href); u.searchParams.set('snapshot', id); history.replaceState(null, '', u); } catch { /* ignore */ }
 }
 
+$('#interval-form').addEventListener('submit',e=>{e.preventDefault();compareInterval();});
+$('#interval-start').addEventListener('change',()=>{intervalRequest++;$('#interval-results').replaceChildren();$('#interval-status').textContent=`End snapshot: ${snapshot.id}.`;});
 $('#lookup').addEventListener('submit', (e) => { e.preventDefault(); renderLookup($('#ip').value); });
 $('#change-provider').addEventListener('change', renderChanges);
 $('#x-provider').addEventListener('change', fillExportOptions);
@@ -112,7 +166,7 @@ $('#x-download').addEventListener('click', () => {
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 $('#x-copy').addEventListener('click', async (e) => {
-  try { await navigator.clipboard.writeText($('#x-preview').value); e.target.textContent = 'Copied'; } catch { $('#x-preview').select(); e.target.textContent = 'Select and copy'; }
+  try { const {pm,entries} = exportEntries(); const content = M.exportList(entries,$('#x-format').value,`${pm.name} ranges from the ${snapshot.id} Range Ledger snapshot (coolcode.ca/rangeledger)`); await navigator.clipboard.writeText(content); e.target.textContent = 'Copied'; } catch { $('#x-preview').select(); e.target.textContent = 'Select and copy'; }
   setTimeout(() => { e.target.textContent = 'Copy'; }, 2000);
 });
 
@@ -129,8 +183,11 @@ try {
   sel.disabled = index.snapshots.length < 2;
   sel.addEventListener('change', () => show(sel.value));
   if (params.get('ip')) $('#ip').value = params.get('ip');
-  renderChanges();
+  if (config.providers.some(p => p.id === params.get('provider'))) $('#x-provider').value = params.get('provider');
   await show(sel.value);
+  if (snapshot && params.has('scope') && [...$('#x-scope').options].some(o=>o.value===params.get('scope'))) {
+    $('#x-scope').value = params.get('scope'); renderExport();
+  }
 } catch (e) {
   $('#snapshot').replaceChildren(h('option', {}, 'None'));
   $('#snapshot-note').textContent = config ? 'No snapshot has been published yet. The daily build collects one.' : 'Configuration failed to load.';

@@ -48,6 +48,22 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(f'https://coolcode.ca/report/?tool={slug}' in page, enabled)
                 self.assertNotIn("{{", page)
 
+    def test_source_guides_use_the_published_capture_and_show_missing_sources(self):
+        data = self.root / 'web/data'
+        (data / 'snapshots').mkdir(parents=True,exist_ok=True)
+        (data / 'index.json').write_text(json.dumps({'latest':'2026-11-23'}))
+        (data / 'snapshots/2026-11-23.json').write_text(json.dumps({'providers':{'stripe':{
+            'v4':1,'v6':0,'retrieved':'2026-11-22T12:00:00Z','status':'stale: HTTP 503',
+            'entries':[['192.0.2.1/32','Webhook senders',[]]]
+        }}}))
+        build(self.root)
+        stripe = (self.root / 'dist/providers/stripe/index.html').read_text()
+        self.assertIn('2026-11-23 snapshot · Stale',stripe)
+        self.assertIn('2026-11-22T12:00:00Z',stripe)
+        self.assertIn('scope=Webhook+senders',stripe)
+        self.assertIn('No successful capture', (self.root / 'dist/providers/atlassian/index.html').read_text())
+        self.assertIn('providers/atlassian/',(self.root / 'dist/sitemap.xml').read_text())
+
     def test_url_matches_tool_id(self):
         self.edit(url="/different/")
         with self.assertRaises(ValueError): metadata(self.root)

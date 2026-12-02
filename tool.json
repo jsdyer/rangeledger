@@ -1,7 +1,7 @@
 {
   "id": "rangeledger",
   "title": "Range Ledger",
-  "description": "Follow the IP ranges published by Cloudflare, AWS, Google Cloud, Fastly, Oracle and GitHub, see what changed each day, and check any address.",
+  "description": "Compare cloud IP range snapshots, check an IPv4 or IPv6 address and review published lists from AWS, Cloudflare, Google Cloud, Fastly, Oracle, GitHub, Stripe and Atlassian.",
   "category": "liminal-tools",
   "tags": [
     "ip ranges",
@@ -13,7 +13,11 @@
     "oracle",
     "github",
     "allowlist",
-    "firewall"
+    "firewall",
+    "stripe",
+    "atlassian",
+    "webhooks",
+    "ip history"
   ],
   "icon": "list-filter",
   "url": "/rangeledger/",
@@ -22,7 +26,7 @@
   "access": "browser",
   "data_info": {
     "mode": "snapshot",
-    "detail": "Daily snapshots of the IP range files Cloudflare, AWS, Google Cloud, Fastly, Oracle Cloud and GitHub publish, with day-by-day changes.",
+    "detail": "Daily captures of eight providers’ official IP lists include per-source collection status, Canadian cloud regions, Stripe webhook senders and Atlassian traffic directions.",
     "cadence": "Daily"
   }
 }

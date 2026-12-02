@@ -1,0 +1,1 @@
+{"creationDate": "2026-11-02T06:08:25.025504", "items": [{"cidr": "2001:db8:ff::/48", "perimeter": "commercial", "direction": ["egress", "ingress"]}, {"cidr": "198.51.100.0/24", "perimeter": "fedramp-moderate", "direction": ["ingress"]}]}
