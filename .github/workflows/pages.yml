@@ -37,6 +37,8 @@ jobs:
           restore-keys: rangeledger-
       - name: Take today's snapshot
         if: github.event_name != 'pull_request'
+        env:
+          RANGELEDGER_META_TOKEN: ${{ github.token }}
         run: node scripts/capture.mjs --recover-published
       - name: Build the static application
         run: |

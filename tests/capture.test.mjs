@@ -5,6 +5,18 @@ import { mkdtempSync, readFileSync, writeFileSync, cpSync, readdirSync, unlinkSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rangeRequestOptions } from '../scripts/range-request.mjs';
+
+test('only the fixed GitHub meta endpoint uses the Actions allowance', () => {
+  const url = 'https://api.github.com/meta';
+  const opts = rangeRequestOptions(url, 'test-credential');
+  assert.equal(opts.headers.Authorization, 'Bearer test-credential');
+  assert.equal(opts.redirect, 'error');
+  assert.equal(rangeRequestOptions(url).headers.Authorization, undefined);
+  for (const other of ['https://api.github.com/other', url + '?next=example', 'https://api.fastly.com/public-ip-list']) {
+    assert.equal(rangeRequestOptions(other, 'test-credential').headers.Authorization, undefined);
+  }
+});
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIX = path.join(ROOT, 'tests', 'fixtures');

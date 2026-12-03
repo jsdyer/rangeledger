@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as M from '../web/model.mjs';
 import { recoverHistory } from './recover.mjs';
+import { rangeRequestOptions } from './range-request.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -26,7 +27,7 @@ const config = JSON.parse(await readFile(path.join(ROOT, 'web', 'config.json'), 
 
 async function body(provider, url, i) {
   if (fixtures) return readFile(path.join(fixtures, `${provider.id}-${i}.txt`), 'utf8');
-  const res = await fetch(url, { headers: { 'User-Agent': 'coolcode.ca/rangeledger (github.com/jsdyer/rangeledger)', Accept: 'application/json, text/plain' }, signal: AbortSignal.timeout(45000) });
+  const res = await fetch(url, rangeRequestOptions(url, process.env.RANGELEDGER_META_TOKEN));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 }

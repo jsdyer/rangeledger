@@ -23,6 +23,7 @@ Compare two retained snapshots to see net prefix additions, removals and changes
 
 - Prefixes are shown in canonical form (lowercase IPv6, host bits cleared). Duplicate listings, such as an AWS prefix published for both `AMAZON` and `EC2`, merge into one row with both services.
 - "Published" is the provider's own timestamp where its file has one (AWS, Google Cloud, Oracle and Atlassian). Otherwise only the retrieval time is known.
+- Scheduled captures use the workflow’s read-only GitHub token for its public `/meta` endpoint. A failed provider retains the time of its last successful retrieval.
 - Changes start from the first snapshot. Each day is compared with the newest snapshot from an earlier day, so re-running the same day doesn't double-count.
 
 ## Expand or customize
