@@ -115,3 +115,27 @@ test('endpoint comparison counts prefix changes once, including service-only cha
   assert.equal(M.compareProvider(undefined,after).comparable,false);
   assert.equal(M.compareProvider(before,{...after,status:'stale: timeout'}).comparable,false);
 });
+
+test('prefix shares preserve true zeros and never draw an unavailable list', () => {
+  const share = (v4, v6, status = 'ok') => M.familyShare({v4, v6, status});
+  assert.equal(share(0, 0), null);
+  assert.equal(share(0, 5), 0);
+  assert.equal(share(5, 0), 100);
+  assert.equal(share(3, 9, 'stale'), 25);
+  assert.equal(share(3, 9, 'unavailable: offline'), null);
+});
+
+test('change pages group providers by day without dropping earlier history', () => {
+  const rows = Array.from({ length: 75 }, (_, n) => ({ date: new Date(Date.UTC(2026, 0, n + 1)).toISOString().slice(0, 10) }));
+  const first = M.changePage([...rows, ...rows], 0);
+  assert.equal(first.days.length, 7);
+  assert.equal(first.total, 75);
+  assert.equal(first.days[0], rows.at(-1).date);
+  assert.ok(first.more);
+  const last = M.changePage(rows, 10);
+  assert.equal(last.days.length, 5);
+  assert.equal(last.first, 71);
+  assert.equal(last.days.at(-1), rows[0].date);
+  assert.equal(last.more, false);
+  assert.equal(M.changePage([], 0).total, 0);
+});

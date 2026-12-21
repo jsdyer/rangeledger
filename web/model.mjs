@@ -222,3 +222,20 @@ export function compareProvider(before, after) {
   for (const prefix of old.keys()) if (!current.has(prefix)) removed++;
   return {comparable:true,added,removed,relabelled};
 }
+
+// The two address families share a bar by count of prefixes, irrespective of size.
+export function familyShare(provider) {
+  if (provider.status.startsWith('unavailable')) return null;
+  const total = provider.v4 + provider.v6;
+  return total > 0 ? provider.v4 / total * 100 : null;
+}
+
+// Keep all changes for a day together, even if several providers updated.
+export function changePage(rows, page) {
+  const all = [...new Set(rows.map(row => row.date))].sort().reverse();
+  const offset = 7 * page;
+  return {
+    days: all.slice(offset, offset + 7), total: all.length,
+    first: offset + 1, more: offset + 7 < all.length,
+  };
+}

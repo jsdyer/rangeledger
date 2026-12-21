@@ -12,33 +12,53 @@
 </head>
 <body data-tool-id="{{TOOL_ID}}">
   <a class="skip" href="#main">Skip to content</a>
-  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions ↗</a></header>
+  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions</a></header>
   <main id="main">
-    <p class="eyebrow">Networks &amp; routing · published cloud and CDN address ranges</p>
-    <h1>{{TITLE}}</h1>
-    <p class="intro">{{DESCRIPTION}}</p>
+    <div class="rack">
+      <div class="title-block">
+        <div class="eyebrow">Cloud &amp; CDN networks</div>
+        <h1>{{TITLE}}</h1>
+        <p class="intro">Compare daily IP range lists from cloud and CDN providers. Look up an address locally or follow a provider’s changes over time.</p>
+        <small data-coolcode-commitments>Free to use · No account or ads · <a href="https://coolcode.ca/about/#our-commitments">How CoolCode works</a></small>
+      </div>
+      <div class="switch" aria-hidden="true"></div>
+    </div>
+    <nav aria-label="Range Ledger">
+      <a href="#providers-title">Providers</a>
+      <a href="#compare-title">Compare</a>
+      <a href="#lookup-title">IP check</a>
+      <a href="#changes-title">Changes</a>
+      <a href="#export-title">Allowlist</a>
+    </nav>
 
     <div class="capture-bar">
       <label for="snapshot">Snapshot</label>
-      <select id="snapshot" disabled><option>Loading…</option></select>
+      <div class="date-controls">
+        <button type="button" id="older" aria-label="Older snapshot" disabled>←</button>
+        <select id="snapshot" disabled><option>Loading…</option></select>
+        <button type="button" id="newer" aria-label="Newer snapshot" disabled>→</button>
+        <button type="button" id="latest" disabled>Latest</button>
+      </div>
       <p id="snapshot-note" role="status" aria-live="polite"></p>
     </div>
     <noscript><p>This tool needs JavaScript to display the snapshots.</p></noscript>
 
-    <section aria-labelledby="providers-title">
+    <section class="overview" aria-labelledby="providers-title">
       <h2 id="providers-title">Providers</h2>
-      <div class="table-wrap"><table id="providers"></table></div>
+      <p class="small">Choose a provider to see its change history. Each bar shows the share of listed prefixes by family, <span class="key v4">IPv4</span> and <span class="key v6">IPv6</span>. Prefixes can cover different numbers of addresses.</p>
+      <div class="table-wrap"><table id="providers" aria-label="Provider prefix counts in the selected snapshot"></table></div>
       <p class="small">"Published" is the provider's own timestamp, where its file includes one. "Canadian" counts prefixes in regions the provider labels as Canadian. A stale provider couldn't be refreshed in this snapshot, so it shows its last good list.</p>
     </section>
 
     <section id="compare-snapshots" aria-labelledby="compare-title">
       <h2 id="compare-title">Compare saved snapshots</h2><p>See which providers added, removed or relabelled a prefix between two successful captures. Changes within the interval can cancel out.</p>
       <form id="interval-form" class="filters"><label for="interval-start">From snapshot</label><select id="interval-start"></select><button id="interval-go">Compare with selected snapshot</button></form>
-      <p id="interval-status" role="status" aria-live="polite"></p><div class="table-wrap"><table id="interval-results"></table></div>
+      <p id="interval-status" role="status" aria-live="polite"></p><div class="table-wrap"><table id="interval-results" aria-label="Net changes between snapshots"></table></div>
     </section>
 
     <section aria-labelledby="lookup-title">
       <h2 id="lookup-title">Check an address</h2>
+      <p class="small">The lookup uses saved lists. The address you type stays in this tab.</p>
       <form id="lookup" class="row-form">
         <label for="ip">IPv4 or IPv6 address</label>
         <div class="row"><input id="ip" autocomplete="off" spellcheck="false" placeholder="15.156.10.20 or 2606:4700::1" maxlength="60"><button type="submit">Look up</button></div>
@@ -47,9 +67,16 @@
     </section>
 
     <section aria-labelledby="changes-title">
-      <h2 id="changes-title">What changed</h2>
+      <h2 id="changes-title" tabindex="-1">What changed</h2>
+      <p class="small">Browse dates with recorded additions and removals up to the selected snapshot. Open a provider for the details.</p>
       <div class="filters"><label for="change-provider">Provider</label><select id="change-provider"><option value="">All providers</option></select></div>
+      <div class="paging">
+        <button type="button" id="recent-days" disabled>← Newer</button>
+        <span id="days-count" role="status"></span>
+        <button type="button" id="past-days" disabled>Older →</button>
+      </div>
       <div id="changes"></div>
+      <a href="#providers-title" class="back">Back to providers ↑</a>
     </section>
 
     <section aria-labelledby="export-title">
@@ -69,7 +96,7 @@
     </section>
 
     <section aria-labelledby="guide-title"><h2 id="guide-title">Read the source lists</h2><ul><li><a href="./providers/stripe/">Stripe API destinations and webhook senders</a></li><li><a href="./providers/atlassian/">Atlassian cloud perimeter and traffic direction</a></li></ul></section>
-    <aside aria-label="Privacy and sources"><strong>What leaves your browser.</strong> Nothing: a daily build downloaded the providers' official range files ahead of time, and lookups and exports run in this page. Sources: Cloudflare (ips-v4, ips-v6), AWS (ip-ranges.json), Google Cloud (cloud.json), Fastly (public-ip-list), Oracle Cloud (public_ip_ranges.json), GitHub (api.github.com/meta), Stripe and Atlassian.</aside>
+    <aside aria-label="Privacy and sources"><strong>Privacy and sources.</strong> This page downloads files for the selected dates. Address lookups and exports run locally. The daily build collects official range lists from Cloudflare (ips-v4, ips-v6), AWS (ip-ranges.json), Google Cloud (cloud.json), Fastly (public-ip-list), Oracle Cloud (public_ip_ranges.json), GitHub (api.github.com/meta), Stripe and Atlassian.</aside>
   </main>
   <footer>Part of <a href="https://coolcode.ca/">the CoolCode collection</a>. {{ISSUE_LINK}}</footer>
 </body>

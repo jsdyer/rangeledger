@@ -21,6 +21,14 @@ Canadian regions are highlighted: AWS `ca-central-1` and `ca-west-1`, Google Clo
 Compare two retained snapshots to see net prefix additions, removals and changes in the label on an existing prefix. Each comparison reports providers with two fresh captures. Stripe separates webhook senders from API and file-service destinations. Atlassian keeps the traffic direction with its published perimeter. An address lookup runs in the browser and a filtered list downloads as text, nginx rules or CSV.
 <!-- /coolcode:guide -->
 
+Use the arrows beside **Snapshot** to step through saved dates or choose
+**Latest** to return to the newest capture. The coloured bar for each provider
+shows the proportions of IPv4 and IPv6 prefixes in that provider’s saved list.
+Prefix sizes vary, so these proportions do not measure address space or traffic.
+Select a provider name to browse its recorded changes. The history pages group
+seven dates with changes at a time, including dates older than the retained
+full snapshots when the log covers them.
+
 - Prefixes are shown in canonical form (lowercase IPv6, host bits cleared). Duplicate listings, such as an AWS prefix published for both `AMAZON` and `EC2`, merge into one row with both services.
 - "Published" is the provider's own timestamp where its file has one (AWS, Google Cloud, Oracle and Atlassian). Otherwise only the retrieval time is known.
 - Scheduled captures use the workflow’s read-only GitHub token for its public `/meta` endpoint. A failed provider retains the time of its last successful retrieval.

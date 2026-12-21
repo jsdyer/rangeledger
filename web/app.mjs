@@ -15,7 +15,27 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('en-CA', { year: 'nume
 const dayOnly = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-CA', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 let config, index, snapshot, changes = [];
-let showRequest = 0, intervalRequest = 0;
+let showRequest = 0, intervalRequest = 0, page = 0, logAvailable = false;
+
+function openHistory(id) {
+  $('#change-provider').value = id;
+  renderChanges();
+  $('#changes-title').focus({ preventScroll: true });
+  $('#changes-title').scrollIntoView({ block: 'start' });
+}
+
+function setDateControls(loaded) {
+  const at = $('#snapshot').selectedIndex;
+  $('#older').disabled = !loaded || at >= index.snapshots.length - 1;
+  $('#newer').disabled = $('#latest').disabled = !loaded || at <= 0;
+}
+
+function tableLabels(table) {
+  const headers = [...table.querySelectorAll('thead th')].map(cell => cell.textContent);
+  for (const cell of table.querySelectorAll('tbody td')) {
+    if (cell.colSpan === 1) cell.dataset.label = headers[cell.cellIndex];
+  }
+}
 const meta = (id) => config.providers.find((p) => p.id === id) || { id, name: id };
 
 async function getJson(path) {
@@ -29,16 +49,26 @@ function renderProviders() {
     h('thead', {}, h('tr', {}, ...['Provider', 'IPv4', 'IPv6', 'Canadian', 'Published', 'Status', 'Last change'].map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', {}, ...config.providers.map((pm) => {
       const p = snapshot.providers[pm.id];
-      if (!p) return h('tr', {}, h('td', {}, pm.name), h('td', { colspan: '6', class: 'muted' }, 'Not in this snapshot'));
+      if (!p) return h('tr', {}, h('th', {scope: 'row'}, pm.name), h('td', { colspan: '6', class: 'muted' }, 'Not in this snapshot'));
       const ca = pm.canadian_scopes ? p.entries.filter((e) => M.isCanadian(pm, e[1])).length : null;
       const last = changes.find((c) => c.provider === pm.id && c.date <= snapshot.id);
       const available = !p.status.startsWith('unavailable');
+      const family = M.familyShare(p);
+      const title = h('button', {
+        type: 'button', class: 'history-link', 'aria-label': 'View changes for ' + pm.name,
+        onclick: () => openHistory(pm.id),
+      }, pm.name);
       return h('tr', {},
-        h('td', {}, pm.name), h('td', {}, available ? fmt.format(p.v4 || 0) : '—'), h('td', {}, available ? fmt.format(p.v6 || 0) : '—'),
+        h('th', { scope: 'row' }, title, family === null ? null :
+          h('span', { class: 'family-bar', 'aria-hidden': 'true' },
+            h('span', { style: 'width:' + family + '%' }))), h('td', {}, available ? fmt.format(p.v4 || 0) : '—'), h('td', {}, available ? fmt.format(p.v6 || 0) : '—'),
         h('td', {}, ca === null || !available ? '—' : fmt.format(ca)), h('td', {}, p.published ? when(p.published) : '—'),
         h('td', { class: p.status === 'ok' ? 'ok' : 'warn', title: p.status }, p.status === 'ok' ? 'Fresh' : p.status.startsWith('stale') ? `Stale (since ${when(p.retrieved)})` : 'Unavailable'),
-        h('td', {}, last ? `${last.date}: +${last.added.length} −${last.removed.length}` : 'None recorded'));
+        h('td', {}, !logAvailable ? 'Log unavailable' : last ? [
+          last.date, h('div', {class:'delta'}, h('span',{class:'add'}, '+' + fmt.format(last.added.length)),
+            ' ', h('span',{class:'rem'}, '−' + fmt.format(last.removed.length)))] : 'None recorded'));
     })));
+  tableLabels($('#providers'));
 }
 
 function renderLookup(text) {
@@ -54,11 +84,20 @@ function renderLookup(text) {
     m.canadian ? h('span', { class: 'tag ca' }, 'Canadian region') : null))));
 }
 
-function renderChanges() {
+function renderChanges(number = 0) {
   const filter = $('#change-provider').value;
   const list = changes.filter((c) => c.date <= snapshot.id && (!filter || c.provider === filter));
-  const days = [...new Set(list.map((c) => c.date))];
-  $('#changes').replaceChildren(...(days.length ? days.slice(0, 60).map((d) => h('div', { class: 'day' }, h('h3', {}, dayOnly(d)),
+  const {days, total, first, more} = M.changePage(list, number);
+  page = number;
+  $('#days-count').textContent = total ? `${first}–${first + days.length - 1} of ${total} dates` : '';
+  $('.paging').hidden = !total;
+  $('#recent-days').disabled = !number;
+  $('#past-days').disabled = !more;
+  if (!logAvailable) {
+    $('#changes').replaceChildren(h('p', {class:'warn'}, 'The change history could not load. Reload to try again.'));
+    return;
+  }
+  $('#changes').replaceChildren(...(days.length ? days.map((d) => h('div', { class: 'day' }, h('h3', {}, dayOnly(d)),
     ...list.filter((c) => c.date === d).map((c) => h('details', {},
       h('summary', {}, `${meta(c.provider).name}: `, h('span', { class: 'add' }, `+${c.added.length}`), ' ', h('span', { class: 'rem' }, `−${c.removed.length}`)),
       h('ul', { class: 'prefixes' },
@@ -126,10 +165,12 @@ async function compareInterval() {
   });
   const headers = ['Provider','Prefixes added','Prefixes removed','Same prefix, labels changed'];
   $('#interval-results').replaceChildren(h('thead',{},h('tr',{},...headers.map(t=>h('th',{scope:'col'},t)))),h('tbody',{},...rows));
+  tableLabels($('#interval-results'));
   $('#interval-status').textContent = `${id} to ${snapshot.id}. Each prefix counts once per provider. Labels are the stored scopes and services.`;
 }
 
 async function show(id) {
+  setDateControls(false);
   const request = ++showRequest;
   intervalRequest++;
   $('#snapshot-note').textContent = 'Loading…';
@@ -139,11 +180,13 @@ async function show(id) {
     if (request === showRequest) {
       $('#snapshot-note').textContent = `Could not load ${id}.` + (snapshot ? ` Showing ${snapshot.id}.` : '');
       if (snapshot) $('#snapshot').value = snapshot.id;
+      setDateControls(true);
     }
     return;
   }
   if (request !== showRequest) return;
   snapshot = next;
+  setDateControls(true);
   const n = Object.values(snapshot.providers).reduce((a, p) => a + (p.v4 || 0) + (p.v6 || 0), 0);
   $('#snapshot-note').textContent = `Retrieved ${when(snapshot.retrieved)} · ${fmt.format(n)} prefixes from ${Object.keys(snapshot.providers).length} providers`;
   renderProviders(); fillExportOptions(); renderChanges(); resetInterval();
@@ -154,7 +197,16 @@ async function show(id) {
 $('#interval-form').addEventListener('submit',e=>{e.preventDefault();compareInterval();});
 $('#interval-start').addEventListener('change',()=>{intervalRequest++;$('#interval-results').replaceChildren();$('#interval-status').textContent=`End snapshot: ${snapshot.id}.`;});
 $('#lookup').addEventListener('submit', (e) => { e.preventDefault(); renderLookup($('#ip').value); });
-$('#change-provider').addEventListener('change', renderChanges);
+$('#change-provider').addEventListener('change', () => renderChanges());
+$('#recent-days').addEventListener('click', () => renderChanges(page - 1));
+$('#past-days').addEventListener('click', () => renderChanges(page + 1));
+for (const [id, delta] of [['older', 1], ['newer', -1], ['latest', 0]]) {
+  $('#' + id).addEventListener('click', () => {
+    const sel = $('#snapshot');
+    sel.selectedIndex = delta ? sel.selectedIndex + delta : 0;
+    show(sel.value);
+  });
+}
 $('#x-provider').addEventListener('change', fillExportOptions);
 for (const id of ['#x-family', '#x-scope', '#x-service', '#x-canada', '#x-format']) $(id).addEventListener('change', renderExport);
 $('#x-download').addEventListener('click', () => {
@@ -175,7 +227,7 @@ try {
   for (const sel of ['#change-provider', '#x-provider']) $(sel).append(...config.providers.map((p) => h('option', { value: p.id }, p.name)));
   index = await getJson('./data/index.json');
   if (!index.snapshots?.length) throw new Error('no snapshots');
-  try { changes = await getJson('./data/changes.json'); } catch { changes = []; }
+  try { changes = await getJson('./data/changes.json'); logAvailable = true; } catch { changes = []; }
   const sel = $('#snapshot');
   sel.replaceChildren(...index.snapshots.map((s, i) => h('option', { value: s.id }, `${s.id}${i === 0 ? ' (latest)' : ''}`)));
   const params = new URL(location.href).searchParams;

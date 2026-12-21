@@ -44,6 +44,20 @@ def main():
                 assert page.locator("#providers tbody tr").count() == len(json.loads((site / "config.json").read_text())["providers"])
                 assert "39 prefixes" in page.locator("#snapshot-note").inner_text()
 
+                assert page.locator("#older").is_enabled() and page.locator("#latest").is_disabled()
+                page.click("#older")
+                page.wait_for_function("document.querySelector('#latest').disabled === false")
+                assert "snapshot=2026-11-22" in page.url
+                assert page.locator("#older").is_disabled()
+                page.click("#latest")
+                page.wait_for_function("document.querySelector('#older').disabled === false")
+                assert "snapshot=2026-11-23" in page.url
+                assert page.locator("#providers .family-bar").count() > 0
+                page.get_by_role("button", name="View changes for GitHub").click()
+                assert page.locator("#change-provider").input_value() == "github"
+                assert page.locator("#changes details").count() == 1
+                page.select_option("#change-provider", "")
+                assert page.locator("#days-count").inner_text() == "1–1 of 1 dates"
                 page.fill("#ip", "16.52.1.1")
                 page.click("#lookup button")
                 res = page.locator("#lookup-result").inner_text()
